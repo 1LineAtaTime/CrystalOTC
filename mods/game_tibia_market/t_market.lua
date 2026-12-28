@@ -1591,9 +1591,22 @@ function resetMyOffersPanelView()
 end
 
 function onMarketEnter(offerCount, items)
-	configureList()
-
 	depotLockerItems = items
+
+	-- The server also sends this for every item the player browses. Building the lists again
+	-- would reset the scroll range of the item list, which could not be scrolled any more.
+	if marketWindow:isVisible() then
+		if not table.empty(lastSelectedItem) then
+			refreshSelectedItemDepotDisplay()
+		end
+
+		refreshVisibleItemWidgets()
+		requestMarketGoldRefresh()
+
+		return
+	end
+
+	configureList()
 
 	marketWindow.contentPanel.category:destroyChildren()
 
@@ -1634,16 +1647,6 @@ function onMarketEnter(offerCount, items)
 
 	function marketWindow.contentPanel.category:onChildFocusChange(selected)
 		onSelectChildCategory(self, selected)
-	end
-
-	if marketWindow:isVisible() then
-		if not table.empty(lastSelectedItem) then
-			refreshSelectedItemDepotDisplay()
-		end
-
-		requestMarketGoldRefresh()
-
-		return
 	end
 
 	show()
@@ -2139,6 +2142,18 @@ function createVisibleItemWidgets(itemList, tier)
 	end
 end
 
+-- Scrolling moves the items through the rows while the focus stays on its row, so a click on the
+-- focused row does not change the focus and would not select the item it shows now.
+local function selectItemOnFocusedRowClick(itemList, widget)
+	function widget:onMousePress(mousePos, mouseButton)
+		if mouseButton == MouseLeftButton and itemList:getFocusedChild() == self then
+			onSelectChildItem(itemList, self)
+		end
+
+		return false
+	end
+end
+
 function createItemWidget(itemList, itemInfo, index, tier)
 	if not itemInfo then
 		return nil
@@ -2182,6 +2197,8 @@ function createItemWidget(itemList, itemInfo, index, tier)
 	applyMarketItemNameColor(widget.name, count)
 	applyMarketItemSlotOpacity(widget, count)
 
+	selectItemOnFocusedRowClick(itemList, widget)
+
 	return widget
 end
 
@@ -2193,11 +2210,19 @@ function onItemListValueChange(scroll, value, delta)
 	end
 
 	resetItemListScrollOffset(itemList)
+	showItemWidgetsFrom(value + 1)
+end
 
-	local visibleCount = cache.SCROLL_MARKET_ITEMS.listFit or 8
-	local startIndex = value + 1
-	local tier = sortButtons.tierFilter or 0
+function refreshVisibleItemWidgets()
+	local listPool = cache.SCROLL_MARKET_ITEMS.listPool
+	local firstWidget = type(listPool) == "table" and listPool[1]
 
+	if firstWidget then
+		showItemWidgetsFrom(firstWidget.item:getActionId())
+	end
+end
+
+function showItemWidgetsFrom(startIndex)
 	for i, widget in ipairs(cache.SCROLL_MARKET_ITEMS.listPool) do
 		local dataIndex = startIndex + i - 1
 		local itemData = cache.SCROLL_MARKET_ITEMS.listData[dataIndex]
@@ -3033,6 +3058,7 @@ function onSearchItem(textField)
 			applyMarketItemRarity(widget.rarity, id)
 			applyMarketItemNameColor(widget.name, count)
 			applyMarketItemSlotOpacity(widget, count)
+			selectItemOnFocusedRowClick(itemList, widget)
 			table.insert(cache.SCROLL_MARKET_ITEMS.listPool, widget)
 		end
 	end
@@ -3174,6 +3200,7 @@ function onShowRedirect(item)
 			applyMarketItemRarity(widget.rarity, id)
 			applyMarketItemNameColor(widget.name, count)
 			applyMarketItemSlotOpacity(widget, count)
+			selectItemOnFocusedRowClick(itemList, widget)
 			table.insert(cache.SCROLL_MARKET_ITEMS.listPool, widget)
 		end
 	end
