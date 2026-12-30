@@ -2926,6 +2926,13 @@ function onTalk(name, level, mode, message, channelId, creaturePos, statementId)
 	local showPotionText = mode == MessageModes.Potion and modules.client_options.getOption("showPotionSoundEffects")
 	local showStaticText = mode == MessageModes.Say or mode == MessageModes.Whisper or mode == MessageModes.Yell or mode == MessageModes.Spell or mode == MessageModes.MonsterSay or mode == MessageModes.MonsterYell or mode == MessageModes.NpcFrom or mode == MessageModes.BarkLow or mode == MessageModes.BarkLoud or mode == MessageModes.NpcFromStartBlock or showPotionText
 
+	-- "Show Spells" and "Show Spells of Others" are about the game window: the console keeps the words
+	if mode == MessageModes.Spell then
+		local isOwnSpell = localPlayer and name == localPlayer:getName()
+
+		showStaticText = modules.client_options.getOption(isOwnSpell and "showSpells" or "showSpellsOfOthers")
+	end
+
 	if showStaticText and creaturePos then
 		local staticText = StaticText.create()
 		local staticMode = mode == MessageModes.Spell and MessageModes.Say or mode == MessageModes.Potion and MessageModes.MonsterSay or mode
